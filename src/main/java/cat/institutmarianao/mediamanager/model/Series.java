@@ -27,7 +27,9 @@ public final class Series extends MediaContent {
         super(title, director, genre, releaseDate, platform);
     }
 
-    /**
+
+
+	/**
      * Appends a season without sorting the series.
      * @param season season with a number not already present in this series
      * @throws NullPointerException if season is null
