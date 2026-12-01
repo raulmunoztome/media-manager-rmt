@@ -1,11 +1,26 @@
 package cat.institutmarianao.mediamanager.persistence.json;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import cat.institutmarianao.mediamanager.model.MediaContent;
-import cat.institutmarianao.mediamanager.persistence.ExerciseNotImplementedException;
+import cat.institutmarianao.mediamanager.model.Movie;
+import cat.institutmarianao.mediamanager.model.MovieOutput;
+import cat.institutmarianao.mediamanager.model.Series;
+import cat.institutmarianao.mediamanager.model.SeriesOutput;
 
 /**
  * Student exercise for generating unified_catalog.json using Jackson Data Binding with ObjectMapper.
@@ -40,11 +55,45 @@ public class JacksonCatalogExporter {
      * @throws IllegalArgumentException if contents contain unassigned codes
      * @throws IOException if output, configuration or serialization fails;
      *         preserve the cause and useful file context
-     * @throws ExerciseNotImplementedException while this exercise is unfinished
      */
     public void exportCatalog(File output, Collection<? extends MediaContent> contents)
             throws IOException {
-        // TODO Task 5: Implement the JacksonCatalogExporter operation.
-        throw new ExerciseNotImplementedException("Task 5: JacksonCatalogExporter");
+        Objects.requireNonNull(output, "output");
+        Objects.requireNonNull(contents, "contents");
+
+        List<Movie> movies = new ArrayList<>();
+        List<Series> series = new ArrayList<>();
+        for (MediaContent content : contents) {
+            Objects.requireNonNull(content, "content");
+            if (content.getCode() <= 0) {
+                throw new IllegalArgumentException("Content has an unassigned code");
+            }
+            if (content instanceof Movie movie) {
+                movies.add(movie);
+            } else if (content instanceof Series serie) {
+                series.add(serie);
+            } else {
+                throw new IllegalArgumentException("Unsupported media content type");
+            }
+        }
+
+        Comparator<MediaContent> comparator = Comparator
+                .comparing(MediaContent::getTitle, String.CASE_INSENSITIVE_ORDER)
+                .thenComparingInt(MediaContent::getCode);
+        movies.sort(comparator);
+        series.sort(comparator);
+
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("movies", movies.stream().map(MovieOutput::new).toList());
+        root.put("series", series.stream().map(SeriesOutput::new).toList());
+
+        ObjectMapper mapper = new ObjectMapper();
+        try (Writer writer = new OutputStreamWriter(
+                new FileOutputStream(output, false), StandardCharsets.UTF_8)) {
+            mapper.writerWithDefaultPrettyPrinter().writeValue(writer, root);
+        } catch (IOException e) {
+            throw new IOException("Could not write catalogue JSON: "
+                    + output.getAbsolutePath(), e);
+        }
     }
 }
